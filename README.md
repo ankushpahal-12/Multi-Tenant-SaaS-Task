@@ -1,4 +1,4 @@
-# SaaSFlow: Multi-Tenant SaaS Task &amp; Workflow Engine
+# SaaSFlow: Multi-Tenant SaaS Task &amp
 
 SaaSFlow is an enterprise-grade, microservices-based B2B task and workflow management engine built with **Java Spring Boot**. It implements strict data boundaries between corporate tenants, role-based access controls (RBAC), customizable state transitions, and asynchronous auditing.
 
