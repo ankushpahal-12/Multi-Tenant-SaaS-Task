@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaaS Task &amp; Workflow Engine</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- AUTH CONTAINER (Login / Register) -->
+        <div id="auth-container" class="auth-wrapper">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <div class="logo">✦ Antigravity</div>
+                    <h2>Welcome to SaaS Engine</h2>
+                    <p id="auth-subtitle">Sign in to manage your tenant's workflow tasks</p>
+                </div>
+                
+                <!-- Tab Headers -->
+                <div class="auth-tabs">
+                    <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+                    <button id="tab-signup" class="auth-tab" onclick="switchAuthTab('signup')">New Tenant</button>
+                </div>
+
+                <!-- Alert Message -->
+                <div id="auth-alert" class="alert hidden"></div>
+
+                <!-- LOGIN FORM -->
+                <form id="form-login" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="login-email">Email Address</label>
+                        <input type="email" id="login-email" required placeholder="name@company.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Sign In</button>
+                </form>
+
+                <!-- REGISTER FORM -->
+                <form id="form-signup" class="hidden" onsubmit="handleSignup(event)">
+                    <!-- Radio buttons to select signup type -->
+                    <div class="form-group" style="margin-bottom: 25px;">
+                        <label>Join Type</label>
+                        <div style="display: flex; gap: 20px; margin-top: 5px;">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem;">
+                                <input type="radio" name="signup-role" value="admin" checked onclick="toggleSignupType('admin')">
+                                Register as Admin
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem;">
+                                <input type="radio" name="signup-role" value="user" onclick="toggleSignupType('user')">
+                                Register with User Email
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Step 1: Tenant Section (For Admin Registration) -->
+                    <div id="signup-tenant-section">
+                        <div class="form-section-title">Tenant Information</div>
+                        <div class="form-group">
+                            <label for="signup-tenant-name">Company / Tenant Name</label>
+                            <input type="text" id="signup-tenant-name" placeholder="ACME Corp">
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-tenant-domain">Company Domain</label>
+                            <input type="text" id="signup-tenant-domain" placeholder="acme.com">
+                        </div>
+                    </div>
+
+                    <!-- Step 1: Join Section (For User Registration) -->
+                    <div id="signup-join-section" class="hidden">
+                        <div class="form-section-title">Tenant Reference</div>
+                        <div class="form-group">
+                            <label for="signup-join-tenant-id">Tenant ID to Join</label>
+                            <input type="number" id="signup-join-tenant-id" placeholder="e.g. 1">
+                        </div>
+                        <div class="form-group">
+                            <label for="signup-join-role">Your Role</label>
+                            <select id="signup-join-role">
+                                <option value="MEMBER">MEMBER (Work on tasks)</option>
+                                <option value="MANAGER">MANAGER (Organize tasks and workflows)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Shared Credentials (Always Visible) -->
+                    <div class="form-section-title">Account Credentials</div>
+                    <div class="form-group">
+                        <label for="signup-user-name">Full Name</label>
+                        <input type="text" id="signup-user-name" required placeholder="Alice Smith">
+                    </div>
+                    <div class="form-group">
+                        <label for="signup-user-email">Email Address</label>
+                        <input type="email" id="signup-user-email" required placeholder="user@company.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="signup-user-password">Password</label>
+                        <input type="password" id="signup-user-password" required placeholder="At least 6 characters">
+                    </div>
+                    
+                    <button type="submit" id="btn-signup-submit" class="btn btn-primary" style="margin-top: 10px;">Create Tenant &amp; Account</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- DASHBOARD CONTAINER (Visible after Auth) -->
+        <div id="dashboard-container" class="dashboard-wrapper hidden">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <div class="logo">✦ SaaS Engine</div>
+                    <div class="tenant-badge" id="sidebar-tenant-name">Loading Tenant...</div>
+                </div>
+                <nav class="sidebar-nav">
+                    <button class="nav-item active" onclick="switchTab('tasks')">
+                        <span class="icon">📋</span> Tasks Board
+                    </button>
+                    <button class="nav-item" onclick="switchTab('workflows')">
+                        <span class="icon">⚙️</span> Workflows
+                    </button>
+                    <button class="nav-item" onclick="switchTab('users')">
+                        <span class="icon">👥</span> Users &amp; Roles
+                    </button>
+                    <button class="nav-item" onclick="switchTab('audits')">
+                        <span class="icon">📜</span> Audit Logs
+                    </button>
+                    <button class="nav-item" onclick="switchTab('notifications')">
+                        <span class="icon">🔔</span> Notification Logs
+                    </button>
+                </nav>
+                <div class="sidebar-footer">
+                    <div class="user-info">
+                        <div class="user-name" id="sidebar-user-name">Loading User...</div>
+                        <div class="user-role" id="sidebar-user-role">Loading Role...</div>
+                    </div>
+                    <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+                </div>
+            </aside>
+
+            <!-- Main Work Area -->
+            <main class="main-content">
+                <!-- Top Navbar -->
+                <header class="top-nav">
+                    <h1 id="content-title">Tasks Board</h1>
+                    <div class="top-nav-actions">
+                        <button id="btn-global-action" class="btn btn-primary" onclick="triggerGlobalAction()">+ Create Task</button>
+                    </div>
+                </header>
+
+                <div id="dashboard-alert" class="alert hidden"></div>
+
+                <!-- TAB: TASKS BOARD -->
+                <section id="tab-content-tasks" class="tab-panel">
+                    <div class="task-board-filter">
+                        <label for="filter-workflow-select">Active Workflow View:</label>
+                        <select id="filter-workflow-select" onchange="loadTasksByWorkflow()"></select>
+                    </div>
+                    <div class="kanban-board" id="kanban-board-container">
+                        <!-- Kanban columns will be injected dynamically -->
+                        <div class="kanban-empty">No Workflows defined yet. Go to "Workflows" tab to create one!</div>
+                    </div>
+                </section>
+
+                <!-- TAB: WORKFLOWS -->
+                <section id="tab-content-workflows" class="tab-panel hidden">
+                    <div class="grid-layout">
+                        <!-- Left Panel: Create Workflow -->
+                        <div class="panel-card">
+                            <h3>Define New Workflow</h3>
+                            <form onsubmit="handleCreateWorkflow(event)">
+                                <div class="form-group">
+                                    <label for="wf-name">Workflow Name</label>
+                                    <input type="text" id="wf-name" required placeholder="e.g. Software Dev Lifecycle">
+                                </div>
+                                <div class="form-group">
+                                    <label for="wf-states">States (Comma separated in order)</label>
+                                    <input type="text" id="wf-states" required placeholder="e.g. DRAFT, IN_PROGRESS, IN_QA, DEPLOYED">
+                                    <small>The first state will be the default state for newly created tasks.</small>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Save Workflow</button>
+                            </form>
+                        </div>
+                        <!-- Right Panel: Workflows List -->
+                        <div class="panel-card">
+                            <h3>Active Workflows</h3>
+                            <div class="list-container" id="workflows-list">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: USERS & ROLES -->
+                <section id="tab-content-users" class="tab-panel hidden">
+                    <div class="grid-layout">
+                        <!-- Left Panel: Register Member -->
+                        <div class="panel-card" id="register-user-panel">
+                            <h3>Register Member User</h3>
+                            <form onsubmit="handleCreateUser(event)">
+                                <div class="form-group">
+                                    <label for="usr-name">Full Name</label>
+                                    <input type="text" id="usr-name" required placeholder="Bob Jones">
+                                </div>
+                                <div class="form-group">
+                                    <label for="usr-email">Email Address</label>
+                                    <input type="email" id="usr-email" required placeholder="bob@company.com">
+                                </div>
+                                <div class="form-group">
+                                    <label for="usr-password">Password</label>
+                                    <input type="password" id="usr-password" required placeholder="Minimum 6 characters">
+                                </div>
+                                <div class="form-group">
+                                    <label for="usr-role">Role</label>
+                                    <select id="usr-role" required>
+                                        <option value="MEMBER">MEMBER (View and transition tasks)</option>
+                                        <option value="MANAGER">MANAGER (Manage tasks and workflows)</option>
+                                        <option value="ADMIN">ADMIN (Full database access)</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Register User</button>
+                            </form>
+                        </div>
+                        <!-- Right Panel: Tenants & Users information -->
+                        <div class="panel-card">
+                            <h3>Tenant Profile</h3>
+                            <div id="tenant-profile-details" class="profile-card">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: AUDIT LOGS -->
+                <section id="tab-content-audits" class="tab-panel hidden">
+                    <div class="panel-card full-width">
+                        <div class="panel-header-row">
+                            <h3>Immutable Platform Audit Ledger</h3>
+                            <button class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">Refresh Logs</button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Timestamp</th>
+                                        <th>Action</th>
+                                        <th>Triggered By</th>
+                                        <th>Log Details</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-body-audits">
+                                    <!-- Injected dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: NOTIFICATIONS -->
+                <section id="tab-content-notifications" class="tab-panel hidden">
+                    <div class="panel-card full-width">
+                        <div class="panel-header-row">
+                            <h3>Notification Dispatch Ledger</h3>
+                            <button class="btn btn-secondary btn-sm" onclick="loadNotifications()">Refresh Logs</button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Sent At</th>
+                                        <th>Recipient</th>
+                                        <th>Channel</th>
+                                        <th>Notification Message</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-body-notifications">
+                                    <!-- Injected dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- CREATE TASK MODAL -->
+        <div id="modal-task" class="modal-overlay hidden">
+            <div class="modal-card">
+                <h3>Create New Task</h3>
+                <form onsubmit="handleCreateTask(event)">
+                    <div class="form-group">
+                        <label for="task-title">Task Title</label>
+                        <input type="text" id="task-title" required placeholder="e.g. Implement H2 Database Integration">
+                    </div>
+                    <div class="form-group">
+                        <label for="task-desc">Description</label>
+                        <textarea id="task-desc" placeholder="Details about this task..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="modal-wf-select">Workflow Assignment</label>
+                        <select id="modal-wf-select" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="task-assignee">Assignee Email</label>
+                        <input type="email" id="task-assignee" placeholder="e.g. user@company.com">
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeTaskModal()">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Create Task</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>

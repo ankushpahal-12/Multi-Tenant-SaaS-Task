@@ -1,0 +1,241 @@
+### Multi-Tenant SaaS Task & Workflow Engine Integration Testing
+
+# Base URLs of services
+@userTenantUrl = http://localhost:8081
+@taskWorkflowUrl = http://localhost:8082
+@notificationAuditUrl = http://localhost:8083
+
+### =================================================================
+### SECTION 1: TENANT & USER REGISTRATION AND AUTHENTICATION
+### =================================================================
+
+# 1. Register Tenant 1 (ACME Corp)
+# @name createTenant1
+POST {{userTenantUrl}}/api/tenants
+Content-Type: application/json
+
+{
+  "name": "ACME Corp",
+  "domain": "acme.com"
+}
+
+###
+
+# 2. Register Admin User for Tenant 1 (using the returned Tenant ID, e.g., 1)
+# @name registerAdminTenant1
+POST {{userTenantUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "admin@acme.com",
+  "password": "password123",
+  "fullName": "Alice Smith",
+  "role": "ADMIN",
+  "tenantId": 1
+}
+
+###
+
+# 3. Register Member User for Tenant 1
+# @name registerMemberTenant1
+POST {{userTenantUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "user@acme.com",
+  "password": "password123",
+  "fullName": "Bob Jones",
+  "role": "MEMBER",
+  "tenantId": 1
+}
+
+###
+
+# 4. Log in as Tenant 1 Admin (Alice)
+# @name loginAdminTenant1
+POST {{userTenantUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@acme.com",
+  "password": "password123"
+}
+
+### Extract the JWT token from response: response.body.token
+@tokenTenant1Admin = {{loginAdminTenant1.response.body.token}}
+
+###
+
+# 5. Log in as Tenant 1 Member (Bob)
+# @name loginMemberTenant1
+POST {{userTenantUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@acme.com",
+  "password": "password123"
+}
+
+### Extract the JWT token from response
+@tokenTenant1Member = {{loginMemberTenant1.response.body.token}}
+
+###
+
+# 6. Register Tenant 2 (Stark Industries)
+# @name createTenant2
+POST {{userTenantUrl}}/api/tenants
+Content-Type: application/json
+
+{
+  "name": "Stark Industries",
+  "domain": "stark.com"
+}
+
+###
+
+# 7. Register Admin User for Tenant 2 (Tenant ID: 2)
+# @name registerAdminTenant2
+POST {{userTenantUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "tony@stark.com",
+  "password": "pepperpotts123",
+  "fullName": "Tony Stark",
+  "role": "ADMIN",
+  "tenantId": 2
+}
+
+###
+
+# 8. Log in as Tenant 2 Admin (Tony Stark)
+# @name loginAdminTenant2
+POST {{userTenantUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "tony@stark.com",
+  "password": "pepperpotts123"
+}
+
+### Extract the JWT token from response
+@tokenTenant2Admin = {{loginAdminTenant2.response.body.token}}
+
+
+### =================================================================
+### SECTION 2: WORKFLOW & TASK STATE MACHINE (TENANT 1)
+### =================================================================
+
+# 9. Create a custom Task Workflow for Tenant 1 (ACME Corp)
+# @name createWorkflowTenant1
+POST {{taskWorkflowUrl}}/api/workflows
+Authorization: Bearer {{tokenTenant1Admin}}
+Content-Type: application/json
+
+{
+  "name": "Software Development Life Cycle",
+  "states": ["DRAFT", "IN_PROGRESS", "CODE_REVIEW", "QA", "DEPLOYED"]
+}
+
+### Extract workflowId (e.g., 1)
+@workflowIdTenant1 = 1
+
+###
+
+# 10. Fetch all workflows for Tenant 1
+GET {{taskWorkflowUrl}}/api/workflows
+Authorization: Bearer {{tokenTenant1Admin}}
+
+###
+
+# 11. Create a Task inside Workflow for Tenant 1
+# @name createTaskTenant1
+POST {{taskWorkflowUrl}}/api/tasks
+Authorization: Bearer {{tokenTenant1Admin}}
+Content-Type: application/json
+
+{
+  "title": "Implement Microservices Interceptors",
+  "description": "Write ThreadLocal tenant contexts and REST token validation integration.",
+  "workflowId": {{workflowIdTenant1}},
+  "assigneeEmail": "user@acme.com"
+}
+
+### Extract taskId (e.g., 1)
+@taskIdTenant1 = 1
+
+###
+
+# 12. Retrieve all tasks for Tenant 1
+GET {{taskWorkflowUrl}}/api/tasks
+Authorization: Bearer {{tokenTenant1Member}}
+
+###
+
+# 13. Transition Task state (valid change: DRAFT -> IN_PROGRESS)
+# @name transitionTaskValid
+PUT {{taskWorkflowUrl}}/api/tasks/{{taskIdTenant1}}/transition
+Authorization: Bearer {{tokenTenant1Member}}
+Content-Type: application/json
+
+{
+  "state": "IN_PROGRESS"
+}
+
+###
+
+# 14. Transition Task state (INVALID change - state "BLOCKED" is not defined in workflow states)
+# Expected result: 400 Bad Request with details of allowed states
+PUT {{taskWorkflowUrl}}/api/tasks/{{taskIdTenant1}}/transition
+Authorization: Bearer {{tokenTenant1Member}}
+Content-Type: application/json
+
+{
+  "state": "BLOCKED"
+}
+
+
+### =================================================================
+### SECTION 3: MULTI-TENANCY DATA ISOLATION VERIFICATION
+### =================================================================
+
+# 15. Tenant 2 Admin (Tony Stark) attempts to retrieve Tenant 1's workflow
+# Expected result: 400 Bad Request or 404/Access Denied (not found in Tenant 2 space)
+GET {{taskWorkflowUrl}}/api/workflows/{{workflowIdTenant1}}
+Authorization: Bearer {{tokenTenant2Admin}}
+
+###
+
+# 16. Tenant 2 Admin attempts to transition Tenant 1's Task state
+# Expected result: 400 Bad Request or Access Denied
+PUT {{taskWorkflowUrl}}/api/tasks/{{taskIdTenant1}}/transition
+Authorization: Bearer {{tokenTenant2Admin}}
+Content-Type: application/json
+
+{
+  "state": "DEPLOYED"
+}
+
+###
+
+# 17. Tenant 2 Admin retrieves workflows (Should return empty list, as Tenant 2 has no workflows yet)
+GET {{taskWorkflowUrl}}/api/workflows
+Authorization: Bearer {{tokenTenant2Admin}}
+
+
+### =================================================================
+### SECTION 4: AUDIT LOGS & NOTIFICATIONS VERIFICATION
+### =================================================================
+
+# 18. Retrieve Audit Logs for Tenant 1 (ACME Corp - tenantId: 1)
+GET {{notificationAuditUrl}}/api/audits?tenantId=1
+
+###
+
+# 19. Retrieve Notification logs for Tenant 1 (tenantId: 1)
+GET {{notificationAuditUrl}}/api/notifications?tenantId=1
+
+###
+
+# 20. Retrieve Audit Logs for Tenant 2 (Stark Industries - tenantId: 2, should be empty)
+GET {{notificationAuditUrl}}/api/audits?tenantId=2
